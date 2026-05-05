@@ -1333,8 +1333,9 @@ document.addEventListener("DOMContentLoaded", () => {
     - Preview: sama dengan foto yang dikirim (tidak mirror)
 ========================================================================================================= */
 /* =========================================================================================================
-    BAGIAN KODE KAMERA & FOTO DOKUMENTASI (REVISI GITHUB PAGES)
+   KAMERA + FACE DETECTION (FIX STABLE)
 ========================================================================================================= */
+
 let stream = null; 
 let faceDetector = null;
 let wajahTerdeteksi = false;
@@ -1344,6 +1345,9 @@ let isStarting = false;
 let detectActive = false;
 let lastDetectTime = 0;
 
+// ===============================
+// INIT MEDIAPIPE
+// ===============================
 faceDetector = new FaceDetection({
   locateFile: (file) =>
     `https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/${file}`
@@ -1384,11 +1388,14 @@ faceDetector.onResults(results => {
   }
 });
 
+// ===============================
+// LOOP DETEKSI (RINGAN)
+// ===============================
 async function detectLoop() {
   if (!detectActive) return;
 
-  const video = document.getElementById('video'); // 🔥 WAJIB
-  if (!video || !faceDetector) {
+  const video = document.getElementById('video');
+  if (!video) {
     setTimeout(detectLoop, 300);
     return;
   }
@@ -1409,6 +1416,9 @@ async function detectLoop() {
   setTimeout(detectLoop, 120);
 }
 
+// ===============================
+// STOP WEBCAM
+// ===============================
 function stopWebcam() {
   detectActive = false;
 
@@ -1426,6 +1436,9 @@ function stopWebcam() {
   }
 }
 
+// ===============================
+// START WEBCAM
+// ===============================
 async function startWebcam() {
 
   if (!useCamera) {
@@ -1448,7 +1461,7 @@ async function startWebcam() {
   if (btn) btn.disabled = true;
 
   try {
-    stopWebcam(); // 🔥 penting
+    stopWebcam();
     resetFoto();
 
     preview.style.display = 'none';
@@ -1489,7 +1502,7 @@ async function startWebcam() {
       container.style.height = `${container.offsetWidth * aspect}px`;
     }
 
-    // 🔥 START DETEKSI SETELAH VIDEO SIAP
+    // 🔥 mulai deteksi
     detectActive = true;
     detectLoop();
 
@@ -1502,68 +1515,6 @@ async function startWebcam() {
     if (btn) btn.disabled = false;
   }
 }
-
-
-	  
-    video.style.display = 'block';
-    const aspect = video.videoHeight / video.videoWidth;
-    if (aspect && isFinite(aspect)) {
-      container.style.height = `${container.offsetWidth * aspect}px`;
-    }
-  } catch (err) {
-    console.error("Kamera Error:", err);
-    showPopup("❌ Gagal akses kamera: " + err.message, "error");
-    stopWebcam();
-  } finally {
-    isStarting = false;
-    if (btn) btn.disabled = false;
-  }
-}
-
-// Event Listener Restart Camera dan reset foto
-document.getElementById("restartCamera").addEventListener("click", async function () {
-  this.innerHTML = "⏳ Starting Kamera";
-  this.disabled = true;
-
-  await startWebcam();
-
-  setTimeout(() => {
-    this.innerHTML = "📷 Start/Restart Kamera";
-    this.disabled = false;
-  }, 500);
-});
-
-// 🔥 Fungsi utama reset
-function resetFoto(showNotif = false) {
-    // 🔒 Proteksi snap dipindah ke sini (biar semua konsisten)
-    if (isSnapping) {
-        showTempPopup("⏳ Sedang memproses foto.", "warning", 1000);
-        vibrateAlertShort();
-        return;
-    }
-
-    fotoData = null;
-
-    const fotoPreview = document.getElementById("fotoPreview");
-    const video = document.getElementById("video");
-
-    if (fotoPreview) {
-        fotoPreview.src = "";
-        fotoPreview.style.display = "none";
-    }
-
-    if (video) {
-        video.style.display = "block";
-    }
-
-    if (showNotif) {
-        showPopup("Reset Foto berhasil.", "warning");
-    }
-}
-// 🔥 Event listener cukup panggil fungsi
-document.getElementById('reset').addEventListener('click', () => {
-    resetFoto(true);
-});
 
 // ================================
 // Tombol Snap / Ambil Foto (ANTI BLUR + WATERMARK SETELAH SERVER TIME)
