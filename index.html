@@ -607,7 +607,7 @@ async function updateStatusOptions() {
     selectStatus.disabled = true;
 
     optLoading.hidden = false;
-    optLoading.selected = true;
+    selectStatus.value = "loading";
     optLoading.textContent = "⏳ Mengambil status...";
 
     // ===============================
