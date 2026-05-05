@@ -84,7 +84,7 @@
 		        <option value="" disabled selected>Pilih Status Absen</option>
 		
 		        <!-- loading -->
-		        <option id="opt-loading" value="loading">⏳ Mengambil status...</option>
+		        <option id="opt-loading" value="loading" disabled hidden>⏳ Mengambil status...</option>
 		
 		        <!-- opsi -->
 		        <option value="Hadir" id="opt-hadir" hidden>Hadir</option>
@@ -701,7 +701,7 @@ async function updateStatusOptions() {
             optLoading.selected = false;
 
             selectStatus.disabled = false;
-            selectStatus.selectedIndex = 0;
+            //selectStatus.selectedIndex = 0;
 
         }, 300);
     }
