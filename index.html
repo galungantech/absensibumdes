@@ -1333,23 +1333,17 @@ document.addEventListener("DOMContentLoaded", () => {
     - Preview: sama dengan foto yang dikirim (tidak mirror)
 ========================================================================================================= */
 /* =========================================================================================================
-   KAMERA + FACE DETECTION (FINAL STABLE VERSION)
+    BAGIAN KODE KAMERA & FOTO DOKUMENTASI (REVISI GITHUB PAGES)
 ========================================================================================================= */
-
 let stream = null; 
-let faceDetector = null;
-let wajahTerdeteksi = false;
-
 let gpsSaatFoto = [0, 0];
 let fotoData = null;
 let isStarting = false; 
-
+let faceDetector = null;
+let wajahTerdeteksi = false;
 let detectActive = false;
 let lastDetectTime = 0;
 
-// ===============================
-// LOOP DETEKSI (RINGAN)
-// ===============================
 async function detectLoop() {
   if (!detectActive) return;
 
@@ -1361,7 +1355,8 @@ async function detectLoop() {
 
   const now = Date.now();
 
-  if (now - lastDetectTime > 400) {
+  // 🔥 Batasi biar ringan
+  if (now - lastDetectTime > 500) {
     if (video.readyState >= 2) {
       try {
         await faceDetector.send({ image: video });
@@ -1372,20 +1367,15 @@ async function detectLoop() {
     lastDetectTime = now;
   }
 
-  setTimeout(detectLoop, 120);
+  setTimeout(detectLoop, 150);
 }
 
-// ===============================
-// STOP WEBCAM
-// ===============================
 function stopWebcam() {
-  detectActive = false;
-
+detectActive = false; // 🔥 tambahkan ini
   if (stream) {
     stream.getTracks().forEach(track => track.stop());
     stream = null;
   }
-
   const video = document.getElementById('video');
   if (video) {
     video.pause();
@@ -1395,19 +1385,15 @@ function stopWebcam() {
   }
 }
 
-// ===============================
-// START WEBCAM
-// ===============================
 async function startWebcam() {
-
-  if (!useCamera) {
-    $('#cameraContainer').hide();
-    $('#dokumentasi').hide();
-    $('#restartCamera').hide();
-    $('#reset').hide();
-    $('#snap').hide();
-    return;
-  }
+        if (!useCamera) {
+        $('#cameraContainer').hide(); // Sembunyikan kontainer kamera
+                $('#dokumentasi').hide(); // Sembunyikan tulisan dokumentasi kamera
+                $('#restartCamera').hide(); // Sembunyikan kontainer kamera
+                $('#reset').hide(); // Sembunyikan kontainer kamera
+                $('#snap').hide(); // Sembunyikan kontainer kamera
+        return; 
+    }
 
   if (isStarting) return;
   isStarting = true;
@@ -1420,112 +1406,93 @@ async function startWebcam() {
   if (btn) btn.disabled = true;
 
   try {
-    console.log("🔄 Memulai kamera...");
-
-    stopWebcam();
     resetFoto();
-
+    stopWebcam();
     preview.style.display = 'none';
     video.style.display = 'none';
 
-    await new Promise(resolve => setTimeout(resolve, 300));
+    await new Promise(resolve => setTimeout(resolve, 500));
 
     const devices = await navigator.mediaDevices.enumerateDevices();
     const hasCamera = devices.some(d => d.kind === 'videoinput');
-
     if (!hasCamera) {
       showPopup("📷 Tidak ada kamera terdeteksi.", "error");
       return;
     }
 
-    // ===============================
-    // AKSES KAMERA (RINGAN)
-    // ===============================
     stream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        facingMode: 'user',
-        width: { ideal: 480 },
-        height: { ideal: 360 },
-        frameRate: { ideal: 15, max: 15 }
-      },
+      video: { facingMode: 'user' },
       audio: false
     });
 
     video.srcObject = stream;
-
     await new Promise((resolve, reject) => {
       video.onloadedmetadata = () => {
         video.play().then(resolve).catch(reject);
       };
     });
 
-    console.log("✅ Kamera berhasil hidup");
-
     video.style.display = 'block';
+// ===============================
+// INIT FACE DETECTION (AMAN)
+// ===============================
+if (!faceDetector && typeof FaceDetection !== "undefined") {
+  try {
+    faceDetector = new FaceDetection({
+      locateFile: (file) =>
+        `https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/${file}`
+    });
 
+    faceDetector.setOptions({
+      model: 'short',
+      minDetectionConfidence: 0.6
+    });
+
+    faceDetector.onResults(results => {
+      const indikator = document.getElementById("faceStatus");
+
+      if (results.detections && results.detections.length > 0) {
+        const box = results.detections[0].boundingBox;
+
+        const MIN_SIZE = 0.25;
+        const MARGIN = 0.12;
+
+        const valid =
+          box.width > MIN_SIZE &&
+          box.xCenter > MARGIN &&
+          box.xCenter < (1 - MARGIN) &&
+          box.yCenter > MARGIN &&
+          box.yCenter < (1 - MARGIN);
+
+        wajahTerdeteksi = valid;
+
+        if (indikator) {
+          indikator.innerText = valid
+            ? "🟢 Wajah siap"
+            : "🟡 Posisikan wajah di tengah";
+        }
+
+      } else {
+        wajahTerdeteksi = false;
+        if (indikator) indikator.innerText = "🔴 Tidak ada wajah";
+      }
+    });
+
+  } catch (e) {
+    console.warn("FaceDetection gagal:", e);
+  }
+}
+
+// 🔥 START DETEKSI
+detectActive = true;
+detectLoop();
+	  
     const aspect = video.videoHeight / video.videoWidth;
     if (aspect && isFinite(aspect)) {
       container.style.height = `${container.offsetWidth * aspect}px`;
     }
-
-    // ===============================
-    // INIT MEDIAPIPE (AMAN)
-    // ===============================
-    if (!faceDetector) {
-      try {
-        faceDetector = new FaceDetection({
-          locateFile: (file) =>
-            `https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/${file}`
-        });
-
-        faceDetector.setOptions({
-          model: 'short',
-          minDetectionConfidence: 0.6
-        });
-
-        faceDetector.onResults(results => {
-          const indikator = document.getElementById("faceStatus");
-
-          if (results.detections && results.detections.length > 0) {
-            const box = results.detections[0].boundingBox;
-
-            const MIN_SIZE = 0.25;
-            const MARGIN = 0.12;
-
-            const valid =
-              box.width > MIN_SIZE &&
-              box.xCenter > MARGIN &&
-              box.xCenter < (1 - MARGIN) &&
-              box.yCenter > MARGIN &&
-              box.yCenter < (1 - MARGIN);
-
-            wajahTerdeteksi = valid;
-
-            if (indikator) {
-              indikator.innerText = valid
-                ? "🟢 Wajah siap"
-                : "🟡 Posisikan wajah di tengah";
-            }
-
-          } else {
-            wajahTerdeteksi = false;
-            if (indikator) indikator.innerText = "🔴 Tidak ada wajah";
-          }
-        });
-
-      } catch (e) {
-        console.error("❌ FaceDetector gagal init:", e);
-      }
-    }
-
-    // ===============================
-    // START DETEKSI
-    // ===============================
-    detectActive = true;
-    detectLoop();
-
   } catch (err) {
-    console.error("❌ Kamera Error:", err);
+    console.error("Kamera Error:", err);
     showPopup("❌ Gagal akses kamera: " + err.message, "error");
     stopWebcam();
   } finally {
@@ -1533,6 +1500,51 @@ async function startWebcam() {
     if (btn) btn.disabled = false;
   }
 }
+
+// Event Listener Restart Camera dan reset foto
+document.getElementById("restartCamera").addEventListener("click", async function () {
+  this.innerHTML = "⏳ Starting Kamera";
+  this.disabled = true;
+
+  await startWebcam();
+
+  setTimeout(() => {
+    this.innerHTML = "📷 Start/Restart Kamera";
+    this.disabled = false;
+  }, 500);
+});
+
+// 🔥 Fungsi utama reset
+function resetFoto(showNotif = false) {
+    // 🔒 Proteksi snap dipindah ke sini (biar semua konsisten)
+    if (isSnapping) {
+        showTempPopup("⏳ Sedang memproses foto.", "warning", 1000);
+        vibrateAlertShort();
+        return;
+    }
+
+    fotoData = null;
+
+    const fotoPreview = document.getElementById("fotoPreview");
+    const video = document.getElementById("video");
+
+    if (fotoPreview) {
+        fotoPreview.src = "";
+        fotoPreview.style.display = "none";
+    }
+
+    if (video) {
+        video.style.display = "block";
+    }
+
+    if (showNotif) {
+        showPopup("Reset Foto berhasil.", "warning");
+    }
+}
+// 🔥 Event listener cukup panggil fungsi
+document.getElementById('reset').addEventListener('click', () => {
+    resetFoto(true);
+});
 
 // ================================
 // Tombol Snap / Ambil Foto (ANTI BLUR + WATERMARK SETELAH SERVER TIME)
@@ -1600,15 +1612,14 @@ document.getElementById('snap').addEventListener('click', async () => {
     }
 
 // ===============================
-// VALIDASI WAJAH (WAJIB ADA)
+// VALIDASI WAJAH
 // ===============================
 if (!wajahTerdeteksi) {
-    showPopup("❌ Wajah tidak terdeteksi! Hadapkan wajah ke kamera.", "error");
+    showPopup("❌ Wajah tidak terdeteksi / belum pas!", "error");
     vibrateAlertShort();
     isSnapping = false;
     return;
 }
-
 	
     // ===============================
     // VALIDASI GPS MINIMAL
