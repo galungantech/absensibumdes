@@ -1572,7 +1572,7 @@ document.getElementById('snap').addEventListener('click', async () => {
 
     const video = document.getElementById('video');
     const statusInput = document.getElementById("status");
-    const status = statusInput ? statusInput.value : "";
+    const status = (statusInput.value || "").toLowerCase();
     const ketField = document.getElementById("keterangan");
     const keterangan = ketField ? ketField.value.trim() : "";
     const tampil = document.getElementById("titikKoordinatTampil");
@@ -1582,7 +1582,7 @@ document.getElementById('snap').addEventListener('click', async () => {
     // ===============================
     // 1. VALIDASI DASAR
     // ===============================
-const status = (statusInput.value || "").toLowerCase();
+
 
 if (!status) {
     showPopup("⚠️ Pilih status absen terlebih dahulu.", "warning");
