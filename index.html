@@ -1436,52 +1436,52 @@ async function startWebcam() {
 // ===============================
 // INIT FACE DETECTION (AMAN)
 // ===============================
-if (!faceDetector && typeof FaceDetection !== "undefined") {
-  try {
-    faceDetector = new FaceDetection({
-      locateFile: (file) =>
-        `https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/${file}`
-    });
+faceDetector.onResults(results => {
+  const indikator = document.getElementById("faceStatus");
 
-    faceDetector.setOptions({
-      model: 'short',
-      minDetectionConfidence: 0.6
-    });
+  if (results.detections && results.detections.length > 0) {
+    const box = results.detections[0].boundingBox;
 
-    faceDetector.onResults(results => {
-      const indikator = document.getElementById("faceStatus");
+    // 🔥 SETTING LEBIH KETAT
+    const MIN_SIZE = 0.35;   // lebih besar = harus dekat
+    const MARGIN = 0.18;     // lebih jauh dari pinggir
 
-      if (results.detections && results.detections.length > 0) {
-        const box = results.detections[0].boundingBox;
+    // 🔥 SYARAT WAJAH FULL
+    const ukuranCukup = box.width > MIN_SIZE;
 
-        const MIN_SIZE = 0.25;
-        const MARGIN = 0.12;
+    const tidakKepotong =
+      (box.xCenter - box.width / 2) > 0.05 &&  // kiri aman
+      (box.xCenter + box.width / 2) < 0.95 &&  // kanan aman
+      (box.yCenter - box.height / 2) > 0.05 && // atas aman
+      (box.yCenter + box.height / 2) < 0.95;   // bawah aman
 
-        const valid =
-          box.width > MIN_SIZE &&
-          box.xCenter > MARGIN &&
-          box.xCenter < (1 - MARGIN) &&
-          box.yCenter > MARGIN &&
-          box.yCenter < (1 - MARGIN);
+    const diTengah =
+      box.xCenter > MARGIN &&
+      box.xCenter < (1 - MARGIN) &&
+      box.yCenter > MARGIN &&
+      box.yCenter < (1 - MARGIN);
 
-        wajahTerdeteksi = valid;
+    const valid = ukuranCukup && tidakKepotong && diTengah;
 
-        if (indikator) {
-          indikator.innerText = valid
-            ? "🟢 Wajah siap"
-            : "🟡 Posisikan wajah di tengah";
-        }
+    wajahTerdeteksi = valid;
 
+    if (indikator) {
+      if (valid) {
+        indikator.innerText = "🟢 Wajah pas (siap foto)";
+      } else if (!tidakKepotong) {
+        indikator.innerText = "🟡 Wajah terpotong (mundur sedikit)";
+      } else if (!ukuranCukup) {
+        indikator.innerText = "🟡 Dekatkan wajah";
       } else {
-        wajahTerdeteksi = false;
-        if (indikator) indikator.innerText = "🔴 Tidak ada wajah";
+        indikator.innerText = "🟡 Posisikan di tengah";
       }
-    });
+    }
 
-  } catch (e) {
-    console.warn("FaceDetection gagal:", e);
+  } else {
+    wajahTerdeteksi = false;
+    if (indikator) indikator.innerText = "🔴 Tidak ada wajah";
   }
-}
+});
 
 // 🔥 START DETEKSI
 detectActive = true;
