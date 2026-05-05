@@ -1455,26 +1455,24 @@ if (!faceDetector && typeof FaceDetection !== "undefined") {
         if (results.detections && results.detections.length > 0) {
           const box = results.detections[0].boundingBox;
 
-          const ukuranCukup = box.width > 0.35;
-
+          // 🔥 HANYA CEK TIDAK KE POTONG (tidak peduli jauh/dekat)
           const tidakKepotong =
-            (box.xCenter - box.width / 2) > 0.05 &&
-            (box.xCenter + box.width / 2) < 0.95 &&
-            (box.yCenter - box.height / 2) > 0.05 &&
-            (box.yCenter + box.height / 2) < 0.95;
+            (box.xCenter - box.width / 2) > 0.08 &&   // kiri
+            (box.xCenter + box.width / 2) < 0.92 &&   // kanan
+            (box.yCenter - box.height / 2) > 0.08 &&  // atas
+            (box.yCenter + box.height / 2) < 0.92;    // bawah
 
-          const valid = ukuranCukup && tidakKepotong;
-
-          wajahTerdeteksi = valid;
+          wajahTerdeteksi = tidakKepotong;
 
           if (indikator) {
-            indikator.innerText = valid
-              ? "🟢 Wajah siap"
-              : "🟡 Wajah belum pas";
+            indikator.innerText = tidakKepotong
+              ? "🟢 Wajah utuh (OK)"
+              : "🟡 Wajah terlalu pinggir";
           }
 
         } else {
           wajahTerdeteksi = false;
+          if (indikator) indikator.innerText = "🔴 Tidak ada wajah";
         }
 
       } catch (err) {
