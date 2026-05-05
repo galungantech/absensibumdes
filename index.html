@@ -1333,60 +1333,19 @@ document.addEventListener("DOMContentLoaded", () => {
     - Preview: sama dengan foto yang dikirim (tidak mirror)
 ========================================================================================================= */
 /* =========================================================================================================
-   KAMERA + FACE DETECTION (FIX STABLE)
+   KAMERA + FACE DETECTION (FINAL STABLE VERSION)
 ========================================================================================================= */
 
 let stream = null; 
 let faceDetector = null;
 let wajahTerdeteksi = false;
+
 let gpsSaatFoto = [0, 0];
 let fotoData = null;
 let isStarting = false; 
+
 let detectActive = false;
 let lastDetectTime = 0;
-
-// ===============================
-// INIT MEDIAPIPE
-// ===============================
-faceDetector = new FaceDetection({
-  locateFile: (file) =>
-    `https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/${file}`
-});
-
-faceDetector.setOptions({
-  model: 'short',
-  minDetectionConfidence: 0.6
-});
-
-faceDetector.onResults(results => {
-  const indikator = document.getElementById("faceStatus");
-
-  if (results.detections && results.detections.length > 0) {
-    const box = results.detections[0].boundingBox;
-
-    const MIN_SIZE = 0.25;
-    const MARGIN = 0.12;
-
-    const valid =
-      box.width > MIN_SIZE &&
-      box.xCenter > MARGIN &&
-      box.xCenter < (1 - MARGIN) &&
-      box.yCenter > MARGIN &&
-      box.yCenter < (1 - MARGIN);
-
-    wajahTerdeteksi = valid;
-
-    if (indikator) {
-      indikator.innerText = valid
-        ? "🟢 Wajah siap"
-        : "🟡 Posisikan wajah di tengah";
-    }
-
-  } else {
-    wajahTerdeteksi = false;
-    if (indikator) indikator.innerText = "🔴 Tidak ada wajah";
-  }
-});
 
 // ===============================
 // LOOP DETEKSI (RINGAN)
@@ -1395,7 +1354,7 @@ async function detectLoop() {
   if (!detectActive) return;
 
   const video = document.getElementById('video');
-  if (!video) {
+  if (!video || !faceDetector) {
     setTimeout(detectLoop, 300);
     return;
   }
@@ -1461,6 +1420,8 @@ async function startWebcam() {
   if (btn) btn.disabled = true;
 
   try {
+    console.log("🔄 Memulai kamera...");
+
     stopWebcam();
     resetFoto();
 
@@ -1477,6 +1438,9 @@ async function startWebcam() {
       return;
     }
 
+    // ===============================
+    // AKSES KAMERA (RINGAN)
+    // ===============================
     stream = await navigator.mediaDevices.getUserMedia({
       video: {
         facingMode: 'user',
@@ -1495,6 +1459,8 @@ async function startWebcam() {
       };
     });
 
+    console.log("✅ Kamera berhasil hidup");
+
     video.style.display = 'block';
 
     const aspect = video.videoHeight / video.videoWidth;
@@ -1502,12 +1468,64 @@ async function startWebcam() {
       container.style.height = `${container.offsetWidth * aspect}px`;
     }
 
-    // 🔥 mulai deteksi
+    // ===============================
+    // INIT MEDIAPIPE (AMAN)
+    // ===============================
+    if (!faceDetector) {
+      try {
+        faceDetector = new FaceDetection({
+          locateFile: (file) =>
+            `https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/${file}`
+        });
+
+        faceDetector.setOptions({
+          model: 'short',
+          minDetectionConfidence: 0.6
+        });
+
+        faceDetector.onResults(results => {
+          const indikator = document.getElementById("faceStatus");
+
+          if (results.detections && results.detections.length > 0) {
+            const box = results.detections[0].boundingBox;
+
+            const MIN_SIZE = 0.25;
+            const MARGIN = 0.12;
+
+            const valid =
+              box.width > MIN_SIZE &&
+              box.xCenter > MARGIN &&
+              box.xCenter < (1 - MARGIN) &&
+              box.yCenter > MARGIN &&
+              box.yCenter < (1 - MARGIN);
+
+            wajahTerdeteksi = valid;
+
+            if (indikator) {
+              indikator.innerText = valid
+                ? "🟢 Wajah siap"
+                : "🟡 Posisikan wajah di tengah";
+            }
+
+          } else {
+            wajahTerdeteksi = false;
+            if (indikator) indikator.innerText = "🔴 Tidak ada wajah";
+          }
+        });
+
+      } catch (e) {
+        console.error("❌ FaceDetector gagal init:", e);
+      }
+    }
+
+    // ===============================
+    // START DETEKSI
+    // ===============================
     detectActive = true;
     detectLoop();
 
   } catch (err) {
-    console.error("Kamera Error:", err);
+    console.error("❌ Kamera Error:", err);
     showPopup("❌ Gagal akses kamera: " + err.message, "error");
     stopWebcam();
   } finally {
