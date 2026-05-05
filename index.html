@@ -296,37 +296,53 @@ updateTanggalWaktu();
 // ================================
 // Popup Notifikasi dan Getar (Sync with CSS)
 // ================================
+// ================================
+// Popup Notifikasi (FINAL STABLE)
+// ================================
 let popupActive = false;
 
 function showPopup(msg, type = "success", duration = null, callback = null) {
     const popup = document.getElementById("popupNotif");
     if (!popup) return;
 
-    // 1. Bersihkan semua timeout aktif agar tidak tumpang tindih
+    // 🚫 Jika popup sebelumnya persistent, jangan diganggu
+    if (popup._persistent && popup.classList.contains("show")) {
+        console.warn("Popup persistent aktif, abaikan popup baru");
+        return;
+    }
+
+    // Tandai apakah persistent
+    popup._persistent = (duration === false);
+
+    // Bersihkan timeout lama
     if (popup._timeout) clearTimeout(popup._timeout);
     if (popup._hideTimeout) clearTimeout(popup._hideTimeout);
 
-    // 2. Reset keadaan (Remove show & types)
-    // Kita tidak pakai display: block/none karena CSS sudah pakai visibility
+    // Reset class
     popup.classList.remove("show", "success", "error", "warning", "loading");
 
-    // Trigger reflow agar browser sadar ada reset class (penting untuk Safari/iOS)
+    // Force reflow (biar animasi konsisten)
     void popup.offsetWidth;
 
-    // 3. Set Konten & Tipe
+    // Set tipe
     popup.classList.add(type);
+
+    // Isi konten
     if (type === "loading") {
-        popup.innerHTML = `<div class="spinner"></div><div style="margin-top:8px;">${msg}</div>`;
+        popup.innerHTML = `
+            <div class="spinner"></div>
+            <div style="margin-top:8px;">${msg}</div>
+        `;
     } else {
         popup.innerHTML = msg;
     }
 
-    // 4. Munculkan Popup
+    // Tampilkan
     popup.classList.add("show");
     popupActive = true;
 
-    // 5. Logika Auto-Close
-    if (type === "loading" || duration === false) return;
+    // 🚫 Jangan auto-close jika persistent / loading
+    if (popup._persistent || type === "loading") return;
 
     const actualDuration = duration === null ? 3000 : duration;
 
@@ -335,63 +351,78 @@ function showPopup(msg, type = "success", duration = null, callback = null) {
     }, actualDuration);
 }
 
-/**
- * Fungsi internal untuk handle proses penutupan sesuai durasi transisi CSS
- */
+// ================================
+// Tutup popup (internal)
+// ================================
 function closePopupProcess(popup, callback) {
+    // 🚫 Jangan tutup kalau persistent
+    if (popup._persistent) {
+        console.warn("Coba tutup popup persistent → ditolak");
+        return;
+    }
+
     popup.classList.remove("show");
 
-    // Tunggu transisi CSS selesai (0.4s atau 400ms) sebelum reset status
     popup._hideTimeout = setTimeout(() => {
         popupActive = false;
         if (typeof callback === "function") callback();
-    }, 400); 
+    }, 400);
 }
 
-/**
- * Menutup popup utama secara paksa (misal saat proses selesai)
- */
-function forceClosePopup() {
+// ================================
+// Force close (override persistent)
+// ================================
+function forceClosePopup(force = true) {
     const popup = document.getElementById("popupNotif");
-    if (popup) closePopupProcess(popup);
+    if (!popup) return;
+
+    // Kalau bukan force dan persistent → jangan tutup
+    if (!force && popup._persistent) return;
+
+    // Reset persistent biar bisa ditutup
+    popup._persistent = false;
+
+    if (popup._timeout) clearTimeout(popup._timeout);
+    if (popup._hideTimeout) clearTimeout(popup._hideTimeout);
+
+    popup.classList.remove("show");
+
+    setTimeout(() => {
+        popupActive = false;
+    }, 400);
 }
 
-/**
- * Popup sementara (Sudah sinkron dengan class .popup-temp)
- */
+// ================================
+// Popup sementara
+// ================================
 function showTempPopup(msg, type = "warning", duration = 1500) {
     const temp = document.createElement("div");
     temp.className = `popup-temp ${type}`;
     temp.innerHTML = msg;
     document.body.appendChild(temp);
 
-    // Jalankan animasi masuk
     requestAnimationFrame(() => {
         temp.classList.add("show");
     });
 
-    // Hapus otomatis
     setTimeout(() => {
         temp.classList.remove("show");
         setTimeout(() => temp.remove(), 400);
     }, duration);
 }
 
-/**
- * Fungsi Getar Pendek (warning / error)
- */
+// ================================
+// Getar
+// ================================
 function vibrateAlertShort() { 
     if (navigator.vibrate) {
-        navigator.vibrate([80, 50, 80]);  // total ≈ 210ms
+        navigator.vibrate([80, 50, 80]);
     }
 }
 
-/**
- * Fungsi Getar Panjang (sukses)
- */
 function vibrateAlertLong() { 
     if (navigator.vibrate) {
-        navigator.vibrate([300, 100, 300, 100, 300]);  // total ≈ 800ms
+        navigator.vibrate([300, 100, 300, 100, 300]);
     }
 }
 
