@@ -78,21 +78,19 @@
         <!-- Status -->
 		<div class="form-group">
 		    <label>📋 Status Absen</label>
-		    <select id="status" class="form-control" disabled>
-		
-		        <!-- default -->
-		        <option value="" disabled selected>Pilih Status Absen</option>
-		
-		        <!-- loading -->
-		        <option id="opt-loading" value="loading" disabled hidden>⏳ Mengambil status...</option>
-		
-		        <!-- opsi -->
-		        <option value="Hadir" id="opt-hadir" hidden>Hadir</option>
-		        <option value="Pulang" id="opt-pulang" hidden>Pulang</option>
-		        <option value="Izin" id="opt-izin" hidden>Izin</option>
-		        <option value="Sakit" id="opt-sakit" hidden>Sakit</option>
-		        <option value="Dinas" id="opt-dinas" hidden>Dinas</option>
-		    </select>
+<select id="status" class="form-control" disabled>
+
+    <option value="" disabled selected>Pilih Status Absen</option>
+
+    <option id="opt-loading" disabled hidden>⏳ Mengambil status...</option>
+
+    <option value="Hadir" id="opt-hadir" hidden>Hadir</option>
+    <option value="Pulang" id="opt-pulang" hidden>Pulang</option>
+    <option value="Izin" id="opt-izin" hidden>Izin</option>
+    <option value="Sakit" id="opt-sakit" hidden>Sakit</option>
+    <option value="Dinas" id="opt-dinas" hidden>Dinas</option>
+
+</select>
 		</div>
 
         <!-- Keterangan -->
@@ -541,40 +539,14 @@ async function loginUser() {
 // 🔥 FEATURE TOGGLE GLOBAL
 // ===============================
 const FEATURE = {
-    PULANG: true // true = aktifkan sistem pulang, false = mode normal
+    PULANG: true
 };
 
 // ===============================
 // 🔥 CEK JADWAL PULANG
 // ===============================
 function isPulangAllowed() {
-	return true; //hapus ini atau kasih tanda // untuk mengaktifkan fungsi ini
-    if (!FEATURE.PULANG) return false;
-
-    const now = new Date();
-
-    const hari = now.getDay(); // 0=minggu, 1=senin ... 6=sabtu
-    const jam = now.getHours();
-    const menit = now.getMinutes();
-
-    const totalMenit = jam * 60 + menit;
-
-    // ✅ Sabtu & Minggu → bebas
-    if (hari === 0 || hari === 6) {
-        return true;
-    }
-
-    // ✅ Senin - Kamis → >= 14:00
-    if (hari >= 1 && hari <= 4) {
-        return totalMenit >= (14 * 60);
-    }
-
-    // ✅ Jumat → >= 13:00
-    if (hari === 5) {
-        return totalMenit >= (13 * 60);
-    }
-
-    return false;
+    return true; // sementara aktif semua
 }
 
 // ===============================
@@ -606,9 +578,13 @@ async function updateStatusOptions() {
 
     selectStatus.disabled = true;
 
+    // 🔥 tampilkan loading (TANPA jadi value)
     optLoading.hidden = false;
-    selectStatus.value = "loading";
+    optLoading.disabled = false;
     optLoading.textContent = "⏳ Mengambil status...";
+
+    // 🔥 reset selection total (INI PENTING)
+    selectStatus.selectedIndex = -1;
 
     // ===============================
     // USER DATA
@@ -630,21 +606,23 @@ async function updateStatusOptions() {
 
         const data = await res.json();
         if (!data) throw new Error("Data kosong");
-		lastStatusServer = (data.lastStatus || "").toLowerCase();
+
+        lastStatusServer = (data.lastStatus || "").toLowerCase();
+
         const sudahMasuk = data.sudahAbsenMasuk === true;
         const sudahPulang = data.sudahPulang === true;
 
         // ===============================
-        // RESET SEMUA OPSI
+        // RESET OPSI
         // ===============================
         optHadir.hidden = true;
         optIzin.hidden  = true;
         optSakit.hidden = true;
         optDinas.hidden = true;
-        optPulang.hidden = true; // default selalu hidden
+        optPulang.hidden = true;
 
         // ===============================
-        // MODE 1: PULANG DISABLE (NORMAL MODE)
+        // MODE NORMAL
         // ===============================
         if (!FEATURE.PULANG) {
 
@@ -653,16 +631,13 @@ async function updateStatusOptions() {
             optSakit.hidden = false;
             optDinas.hidden = false;
 
-            // Pulang TIDAK PERNAH muncul
-            optPulang.hidden = true;
         }
 
         // ===============================
-        // MODE 2: PULANG ENABLED (SMART MODE)
+        // MODE SMART
         // ===============================
         else {
 
-            // belum absen
             if (!sudahMasuk) {
 
                 optHadir.hidden = false;
@@ -670,21 +645,18 @@ async function updateStatusOptions() {
                 optSakit.hidden = false;
                 optDinas.hidden = false;
 
-                optPulang.hidden = true;
             }
 
-            // sudah absen → hanya pulang
             else if (sudahMasuk && !sudahPulang) {
 
                 if (isPulangAllowed()) {
                     optPulang.hidden = false;
                 } else {
-                    optPulang.hidden = true;
                     isLockedPulang = true;
                 }
+
             }
 
-            // sudah pulang
             else {
                 optPulang.hidden = true;
             }
@@ -695,24 +667,20 @@ async function updateStatusOptions() {
 
     } finally {
 
-		setTimeout(() => {
-		
-		    // 🔥 Paksa reset SEMUA selection
-		    selectStatus.selectedIndex = -1;
-		
-		    // 🔥 Nonaktifkan loading option
-		    optLoading.hidden = true;
-		    optLoading.disabled = true;
-		    optLoading.selected = false;
-		
-		    // 🔥 Aktifkan select
-		    selectStatus.disabled = false;
-		
-		    // 🔥 Pilih placeholder dengan tegas
-		    const placeholder = selectStatus.querySelector('option[value=""]');
-		    if (placeholder) placeholder.selected = true;
-		
-		}, 300);
+        setTimeout(() => {
+
+            // 🔥 matikan loading
+            optLoading.hidden = true;
+            optLoading.disabled = true;
+
+            // 🔥 aktifkan select
+            selectStatus.disabled = false;
+
+            // 🔥 WAJIB: reset lagi biar gak nyangkut
+            selectStatus.selectedIndex = -1;
+            selectStatus.value = "";
+
+        }, 300);
     }
 }
 
@@ -724,7 +692,6 @@ setInterval(() => {
     const optLoading = document.getElementById("opt-loading");
 
     if (!optLoading || optLoading.hidden) return;
-
     if (loadingMode === "locked") return;
 
     dot = (dot + 1) % 4;
@@ -1615,17 +1582,13 @@ document.getElementById('snap').addEventListener('click', async () => {
     // ===============================
     // 1. VALIDASI DASAR
     // ===============================
-	if (!status || status === "loading") {
-	    showPopup("⏳ Tunggu status selesai dimuat...", "warning");
-	    isSnapping = false;
-	    return;
-	}
-	
-	if (statusInput.disabled) {
-	    showPopup("⏳ Sistem masih mengunci status...", "warning");
-	    isSnapping = false;
-	    return;
-	}
+const status = (statusInput.value || "").toLowerCase();
+
+if (!status) {
+    showPopup("⚠️ Pilih status absen terlebih dahulu.", "warning");
+    isSnapping = false;
+    return;
+}
 
     const ketWajib = ["izin", "sakit", "dinas"].includes(status.toLowerCase());
     if (ketWajib && !keterangan) {
