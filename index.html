@@ -1344,107 +1344,6 @@ let isStarting = false;
 let detectActive = false;
 let lastDetectTime = 0;
 
-function stopWebcam() {
-	detectActive = false;
-
-  if (stream) {
-    stream.getTracks().forEach(track => track.stop());
-    stream = null;
-  }
-  const video = document.getElementById('video');
-  if (video) {
-    video.pause();
-    video.srcObject = null;
-    video.load();
-    video.style.display = "none";
-  }
-}
-
-async function startWebcam() {
-
-  if (!useCamera) {
-    $('#cameraContainer').hide();
-    $('#dokumentasi').hide();
-    $('#restartCamera').hide();
-    $('#reset').hide();
-    $('#snap').hide();
-    return;
-  }
-
-  if (isStarting) return;
-  isStarting = true;
-
-  const video = document.getElementById('video');
-  const preview = document.getElementById('fotoPreview');
-  const container = document.getElementById('cameraContainer');
-  const btn = document.getElementById('restartCamera');
-
-  if (btn) btn.disabled = true;
-
-  try {
-    // 🔥 STOP semua dulu (termasuk deteksi)
-    stopWebcam();
-
-    resetFoto();
-
-    preview.style.display = 'none';
-    video.style.display = 'none';
-
-    await new Promise(resolve => setTimeout(resolve, 300));
-
-    const devices = await navigator.mediaDevices.enumerateDevices();
-    const hasCamera = devices.some(d => d.kind === 'videoinput');
-
-    if (!hasCamera) {
-      showPopup("📷 Tidak ada kamera terdeteksi.", "error");
-      return;
-    }
-
-    // 🔥 STREAM (RESOLUSI RENDAH)
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        facingMode: 'user',
-        width: { ideal: 480 },
-        height: { ideal: 360 },
-        frameRate: { ideal: 15, max: 15 }
-      },
-      audio: false
-    });
-
-    video.srcObject = stream;
-
-    await new Promise((resolve, reject) => {
-      video.onloadedmetadata = () => {
-        video.play().then(resolve).catch(reject);
-      };
-    });
-
-    // ✅ tampilkan video
-    video.style.display = 'block';
-
-    const aspect = video.videoHeight / video.videoWidth;
-    if (aspect && isFinite(aspect)) {
-      container.style.height = `${container.offsetWidth * aspect}px`;
-    }
-
-    // ===============================
-    // 🔥 START FACE DETECTION DI SINI (AMAN)
-    // ===============================
-    detectActive = true;
-    detectLoop();
-
-  } catch (err) {
-    console.error("Kamera Error:", err);
-    showPopup("❌ Gagal akses kamera: " + err.message, "error");
-    stopWebcam();
-  } finally {
-    isStarting = false;
-    if (btn) btn.disabled = false;
-  }
-}
-// ===============================
-// INIT FACE DETECTION
-// ===============================
 faceDetector = new FaceDetection({
   locateFile: (file) =>
     `https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/${file}`
@@ -1452,7 +1351,7 @@ faceDetector = new FaceDetection({
 
 faceDetector.setOptions({
   model: 'short',
-  minDetectionConfidence: 0.6 // sedikit lebih ketat biar gak false
+  minDetectionConfidence: 0.6
 });
 
 faceDetector.onResults(results => {
@@ -1485,14 +1384,17 @@ faceDetector.onResults(results => {
   }
 });
 
-
-// Loop deteksi
 async function detectLoop() {
   if (!detectActive) return;
 
+  const video = document.getElementById('video'); // 🔥 WAJIB
+  if (!video || !faceDetector) {
+    setTimeout(detectLoop, 300);
+    return;
+  }
+
   const now = Date.now();
 
-  // 🔥 Batasi hanya tiap 400ms (~2.5 FPS)
   if (now - lastDetectTime > 400) {
     if (video.readyState >= 2) {
       try {
@@ -1504,7 +1406,101 @@ async function detectLoop() {
     lastDetectTime = now;
   }
 
-  setTimeout(detectLoop, 100); // loop ringan
+  setTimeout(detectLoop, 120);
+}
+
+function stopWebcam() {
+  detectActive = false;
+
+  if (stream) {
+    stream.getTracks().forEach(track => track.stop());
+    stream = null;
+  }
+
+  const video = document.getElementById('video');
+  if (video) {
+    video.pause();
+    video.srcObject = null;
+    video.load();
+    video.style.display = "none";
+  }
+}
+
+async function startWebcam() {
+
+  if (!useCamera) {
+    $('#cameraContainer').hide();
+    $('#dokumentasi').hide();
+    $('#restartCamera').hide();
+    $('#reset').hide();
+    $('#snap').hide();
+    return;
+  }
+
+  if (isStarting) return;
+  isStarting = true;
+
+  const video = document.getElementById('video');
+  const preview = document.getElementById('fotoPreview');
+  const container = document.getElementById('cameraContainer');
+  const btn = document.getElementById('restartCamera');
+
+  if (btn) btn.disabled = true;
+
+  try {
+    stopWebcam(); // 🔥 penting
+    resetFoto();
+
+    preview.style.display = 'none';
+    video.style.display = 'none';
+
+    await new Promise(resolve => setTimeout(resolve, 300));
+
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const hasCamera = devices.some(d => d.kind === 'videoinput');
+
+    if (!hasCamera) {
+      showPopup("📷 Tidak ada kamera terdeteksi.", "error");
+      return;
+    }
+
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: 'user',
+        width: { ideal: 480 },
+        height: { ideal: 360 },
+        frameRate: { ideal: 15, max: 15 }
+      },
+      audio: false
+    });
+
+    video.srcObject = stream;
+
+    await new Promise((resolve, reject) => {
+      video.onloadedmetadata = () => {
+        video.play().then(resolve).catch(reject);
+      };
+    });
+
+    video.style.display = 'block';
+
+    const aspect = video.videoHeight / video.videoWidth;
+    if (aspect && isFinite(aspect)) {
+      container.style.height = `${container.offsetWidth * aspect}px`;
+    }
+
+    // 🔥 START DETEKSI SETELAH VIDEO SIAP
+    detectActive = true;
+    detectLoop();
+
+  } catch (err) {
+    console.error("Kamera Error:", err);
+    showPopup("❌ Gagal akses kamera: " + err.message, "error");
+    stopWebcam();
+  } finally {
+    isStarting = false;
+    if (btn) btn.disabled = false;
+  }
 }
 
 
