@@ -1572,7 +1572,7 @@ document.getElementById('snap').addEventListener('click', async () => {
 
     const video = document.getElementById('video');
     const statusInput = document.getElementById("status");
-    const status = (statusInput.value || "").toLowerCase();
+    const status = statusInput ? statusInput.value : "";
     const ketField = document.getElementById("keterangan");
     const keterangan = ketField ? ketField.value.trim() : "";
     const tampil = document.getElementById("titikKoordinatTampil");
