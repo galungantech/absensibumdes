@@ -695,15 +695,24 @@ async function updateStatusOptions() {
 
     } finally {
 
-        setTimeout(() => {
-
-            optLoading.hidden = true;
-            optLoading.selected = false;
-
-            selectStatus.disabled = false;
-            selectStatus.selectedIndex = "";
-
-        }, 300);
+		setTimeout(() => {
+		
+		    // 🔥 Paksa reset SEMUA selection
+		    selectStatus.selectedIndex = -1;
+		
+		    // 🔥 Nonaktifkan loading option
+		    optLoading.hidden = true;
+		    optLoading.disabled = true;
+		    optLoading.selected = false;
+		
+		    // 🔥 Aktifkan select
+		    selectStatus.disabled = false;
+		
+		    // 🔥 Pilih placeholder dengan tegas
+		    const placeholder = selectStatus.querySelector('option[value=""]');
+		    if (placeholder) placeholder.selected = true;
+		
+		}, 300);
     }
 }
 
