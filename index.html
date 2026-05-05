@@ -84,7 +84,7 @@
 		        <option value="" disabled selected>Pilih Status Absen</option>
 		
 		        <!-- loading -->
-		        <option id="opt-loading" hidden>⏳ Mengambil status...</option>
+		        <option id="opt-loading" value="loading">⏳ Mengambil status...</option>
 		
 		        <!-- opsi -->
 		        <option value="Hadir" id="opt-hadir" hidden>Hadir</option>
@@ -518,7 +518,7 @@ async function loginUser() {
                 lastTargetLocation = targetLocation;
             }
 
-			showPopup("Login berhasil! Selamat datang " + res.nama, "success", false);
+			showPopup("Login berhasil! Selamat datang " + res.nama, "success", 8000);
 			updateStatusOptions();
             setTimeout(() => {
                 startIdleTimer();
@@ -1606,13 +1606,17 @@ document.getElementById('snap').addEventListener('click', async () => {
     // ===============================
     // 1. VALIDASI DASAR
     // ===============================
-    if (!status) {
-        showPopup("⚠️ Pilih Status Absen terlebih dahulu.", "warning");
-        vibrateAlertShort();
-        isSnapping = false;
-        statusInput.focus();
-        return;
-    }
+	if (!status || status === "loading") {
+	    showPopup("⏳ Tunggu status selesai dimuat...", "warning");
+	    isSnapping = false;
+	    return;
+	}
+	
+	if (statusInput.disabled) {
+	    showPopup("⏳ Sistem masih mengunci status...", "warning");
+	    isSnapping = false;
+	    return;
+	}
 
     const ketWajib = ["izin", "sakit", "dinas"].includes(status.toLowerCase());
     if (ketWajib && !keterangan) {
