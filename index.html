@@ -306,7 +306,7 @@ document.addEventListener("DOMContentLoaded", function() {
 		        <option value="" disabled selected hidden>Pilih Status Absen</option>
 		
 		        <!-- loading -->
-		        <option id="opt-loading" value="" disabled selected>⏳ Mengecek status...</option>
+		        <option id="opt-loading" value="" disabled selected hidden>⏳ Mengecek status...</option>
 		
 		        <!-- opsi -->
 		        <option value="Hadir" id="opt-hadir" hidden>Hadir</option>
@@ -801,8 +801,7 @@ async function updateStatusOptions() {
     isLockedPulang = false;
     loadingMode = "loading";
 
-    //selectStatus.disabled = true;
-	selectStatus.style.pointerEvents = "none";
+    selectStatus.disabled = true;
 
     optLoading.hidden = false;
     optLoading.selected = true;
@@ -898,8 +897,8 @@ async function updateStatusOptions() {
             optLoading.hidden = true;
             optLoading.selected = false;
 
-            selectStatus.disabled = false;
-            selectStatus.selectedIndex = 0;
+            .disabled = false;
+            .selectedIndex = 0;
 
         }, 300);
     }
@@ -910,15 +909,16 @@ async function updateStatusOptions() {
 // ===============================
 setInterval(() => {
     const optLoading = document.getElementById("opt-loading");
-    
-    // Jangan cek .hidden lagi jika kamu ingin tetap bisa fokus
-    if (!optLoading) return; 
+
+    if (!optLoading || optLoading.hidden) return;
 
     if (loadingMode === "locked") return;
 
     dot = (dot + 1) % 4;
-    optLoading.textContent = "⏳ Mengecek status" + ".".repeat(dot);
+    optLoading.textContent = "⏳ Mengambil status" + ".".repeat(dot);
+
 }, 500);
+
 
 /* =========================================================================================================
     BAGIAN KODE GPS (DIV DISPLAY)
@@ -1803,13 +1803,18 @@ document.getElementById('snap').addEventListener('click', async () => {
     // ===============================
     // 1. VALIDASI DASAR
     // ===============================
-    if (!status) {
-        showPopup("⚠️ Pilih Status Absen terlebih dahulu.", "warning");
-        vibrateAlertShort();
-        isSnapping = false;
-        statusInput.focus();
-        return;
-    }
+	if (!status) {
+	    showPopup("⚠️ Pilih Status Absen terlebih dahulu.", "warning");
+	    vibrateAlertShort();
+	    isSnapping = false;
+	
+	    // hanya fokus kalau tidak disabled
+	    if (statusInput && !statusInput.disabled) {
+	        statusInput.focus();
+	    }
+	
+	    return;
+	}
 
     const ketWajib = ["izin", "sakit", "dinas"].includes(status.toLowerCase());
     if (ketWajib && !keterangan) {
