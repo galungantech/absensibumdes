@@ -1809,10 +1809,11 @@ document.getElementById('snap').addEventListener('click', async () => {
 	    isSnapping = false;
 	
 	    // hanya fokus kalau tidak disabled
-	    if (statusInput && !statusInput.disabled) {
-	        statusInput.focus();
-	    }
-	
+		if (statusInput && statusInput.disabled) {
+		    statusInput.disabled = false;
+		    statusInput.focus();
+		    statusInput.disabled = true;
+		}
 	    return;
 	}
 
