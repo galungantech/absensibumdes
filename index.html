@@ -1811,6 +1811,7 @@ document.getElementById('snap').addEventListener('click', async () => {
 	    // hanya fokus kalau tidak disabled
 		if (statusInput && statusInput.disabled) {
 		    statusInput.disabled = false;
+		    statusInput.selectedIndex = 1; // pindah ke opsi pertama yang valid
 		    statusInput.focus();
 		    statusInput.disabled = true;
 		}
