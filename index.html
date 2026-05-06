@@ -445,7 +445,9 @@ document.addEventListener("DOMContentLoaded", function() {
 
 <!-- JQuery -->
 <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
-
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/face_detection.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+	
 <script>
 /* =========================================================================================================
     BAGIAN KODE TANGGAL
@@ -1843,7 +1845,7 @@ document.getElementById('snap').addEventListener('click', async () => {
 	// VALIDASI WAJAH
 	// ===============================
 	if (!wajahTerdeteksi) {
-	    showPopup("❌ Wajah tidak terdeteksi / belum pas!", "error");
+	    showPopup("❌ Wajah tidak terdeteksi / belum pas di tengah!", "error");
 	    vibrateAlertShort();
 	    isSnapping = false;
 	    return;
