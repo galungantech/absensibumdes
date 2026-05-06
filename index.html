@@ -82,7 +82,7 @@
 
     <option value="" disabled selected>Pilih Status Absen</option>
 
-    <option id="opt-loading" value="" disabled selected>⏳ Mengambil status...</option>
+    <option id="opt-loading" value="" disabled selected>⏳ Mengecek status...</option>
 
     <option value="Hadir" id="opt-hadir" hidden>Hadir</option>
     <option value="Pulang" id="opt-pulang" hidden>Pulang</option>
@@ -709,16 +709,15 @@ async function updateStatusOptions() {
 // 🔥 ANIMASI LOADING DOT
 // ===============================
 setInterval(() => {
-
     const optLoading = document.getElementById("opt-loading");
-
-    if (!optLoading || optLoading.hidden) return;
+    
+    // Jangan cek .hidden lagi jika kamu ingin tetap bisa fokus
+    if (!optLoading) return; 
 
     if (loadingMode === "locked") return;
 
     dot = (dot + 1) % 4;
     optLoading.textContent = "⏳ Mengambil status" + ".".repeat(dot);
-
 }, 500);
 
 /* =========================================================================================================
