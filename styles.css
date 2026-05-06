@@ -381,6 +381,13 @@ textarea::placeholder {
 }
 
 /* ============================
+   Loading Mengambil status
+============================ */
+#opt-loading {
+    display: none; /* Ini akan menyembunyikannya dari daftar pilihan saja */
+}
+
+/* ============================
    FOOTER
 ============================ */
 .footer {
