@@ -1803,7 +1803,7 @@ document.getElementById('snap').addEventListener('click', async () => {
     // ===============================
     // 1. VALIDASI DASAR
     // ===============================
-	if (!status && statusInput && statusInput.disabled) {
+	if (statusInput && statusInput.disabled) {
 	    showPopup("⚠️ Pilih Status Absen terlebih dahulu.", "warning");
 	    vibrateAlertShort();
 	    isSnapping = false;
@@ -1813,6 +1813,14 @@ document.getElementById('snap').addEventListener('click', async () => {
 	    return;
 	}
 
+	if (!status) {
+	    showPopup("⚠️ Pilih Status Absen terlebih dahulu.", "warning");
+	    vibrateAlertShort();
+	    isSnapping = false;
+		statusInput.focus();
+	    return;
+	}
+	
     const ketWajib = ["izin", "sakit", "dinas"].includes(status.toLowerCase());
     if (ketWajib && !keterangan) {
         showPopup("⚠️ Keterangan wajib diisi untuk status " + statusRaw + "!", "warning");
