@@ -801,7 +801,8 @@ async function updateStatusOptions() {
     isLockedPulang = false;
     loadingMode = "loading";
 
-    selectStatus.disabled = false;
+    //selectStatus.disabled = true;
+	selectStatus.style.pointerEvents = "none";
 
     optLoading.hidden = false;
     optLoading.selected = true;
