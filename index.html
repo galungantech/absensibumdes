@@ -82,7 +82,7 @@
 
     <option value="" disabled selected>Pilih Status Absen</option>
 
-    <option value="" disabled selected>⏳ Mengecek status...</option>
+    <option id="opt-loading" value="" disabled selected>⏳ Mengambil status...</option>
 
     <option value="Hadir" id="opt-hadir" hidden>Hadir</option>
     <option value="Pulang" id="opt-pulang" hidden>Pulang</option>
@@ -602,11 +602,11 @@ async function updateStatusOptions() {
     isLockedPulang = false;
     loadingMode = "loading";
 
-    selectStatus.disabled = true;
+    selectStatus.disabled = false;
 
     optLoading.hidden = false;
     optLoading.selected = true;
-    optLoading.textContent = "⏳ Mengambil status...";
+    //optLoading.textContent = "⏳ Mengambil status...";
 
     // ===============================
     // USER DATA
@@ -708,7 +708,17 @@ async function updateStatusOptions() {
 // ===============================
 // 🔥 ANIMASI LOADING DOT
 // ===============================
+setInterval(() => {
+    const optLoading = document.getElementById("opt-loading");
+    
+    // Jangan cek .hidden lagi jika kamu ingin tetap bisa fokus
+    if (!optLoading) return; 
 
+    if (loadingMode === "locked") return;
+
+    dot = (dot + 1) % 4;
+    optLoading.textContent = "⏳ Mengecek status" + ".".repeat(dot);
+}, 500);
 
 /* =========================================================================================================
     BAGIAN KODE GPS (DIV DISPLAY)
