@@ -1803,18 +1803,13 @@ document.getElementById('snap').addEventListener('click', async () => {
     // ===============================
     // 1. VALIDASI DASAR
     // ===============================
-	if (!status) {
+	if (!status && statusInput && statusInput.disabled) {
 	    showPopup("⚠️ Pilih Status Absen terlebih dahulu.", "warning");
 	    vibrateAlertShort();
 	    isSnapping = false;
-	
-	    // hanya fokus kalau tidak disabled
-		if (statusInput && statusInput.disabled) {
-		    statusInput.disabled = false;
-		    statusInput.selectedIndex = 1; // pindah ke opsi pertama yang valid
-		    statusInput.focus();
-		    statusInput.disabled = true;
-		}
+		statusInput.disabled = false;
+		statusInput.focus();
+		statusInput.disabled = true;
 	    return;
 	}
 
