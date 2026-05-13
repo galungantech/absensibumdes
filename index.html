@@ -221,8 +221,7 @@
 
 <!-- JQuery -->
 <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/face_detection.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js"></script>
 
 <script>
 /* =========================================================================================================
@@ -1367,7 +1366,7 @@ let stream = null;
 let gpsSaatFoto = [0, 0];
 let fotoData = null;
 let isStarting = false; 
-let faceDetector = null;
+let faceMesh = null;
 let wajahTerdeteksi = false;
 let detectActive = false;
 let lastDetectTime = 0;
@@ -1376,7 +1375,7 @@ async function detectLoop() {
   if (!detectActive) return;
 
   const video = document.getElementById('video');
-  if (!video || !faceDetector) {
+  if (!video || !faceMesh) {
     setTimeout(detectLoop, 300);
     return;
   }
@@ -1387,7 +1386,7 @@ async function detectLoop() {
   if (now - lastDetectTime > 500) {
     if (video.readyState >= 2) {
       try {
-        await faceDetector.send({ image: video });
+        await faceMesh.send({ image: video });
       } catch (e) {
         console.warn("Detect error:", e);
       }
@@ -1448,10 +1447,15 @@ async function startWebcam() {
       return;
     }
 
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'user' },
-      audio: false
-    });
+stream = await navigator.mediaDevices.getUserMedia({
+  video: {
+    facingMode: 'user',
+    width: { ideal: 480 },
+    height: { ideal: 360 },
+    frameRate: { ideal: 15, max: 15 }
+  },
+  audio: false
+});
 
     video.srcObject = stream;
     await new Promise((resolve, reject) => {
@@ -1464,53 +1468,76 @@ async function startWebcam() {
 // ===============================
 // INIT FACE DETECTION (AMAN)
 // ===============================
-if (!faceDetector && typeof FaceDetection !== "undefined") {
-  try {
-    faceDetector = new FaceDetection({
-      locateFile: (file) =>
-        `https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/${file}`
-    });
+if (!faceMesh && typeof FaceMesh !== "undefined") {
 
-    faceDetector.setOptions({
-      model: 'short',
-      minDetectionConfidence: 0.6
-    });
+  faceMesh = new FaceMesh({
+    locateFile: (file) =>
+      `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+  });
 
-    faceDetector.onResults(results => {
-      try {
-        const indikator = document.getElementById("faceStatus");
+  faceMesh.setOptions({
+    maxNumFaces: 1,
+    refineLandmarks: false,
+    minDetectionConfidence: 0.6,
+    minTrackingConfidence: 0.6
+  });
 
-        if (results.detections && results.detections.length > 0) {
-          const box = results.detections[0].boundingBox;
+  faceMesh.onResults(results => {
 
-          // 🔥 HANYA CEK TIDAK KE POTONG (tidak peduli jauh/dekat)
-          const tidakKepotong =
-            (box.xCenter - box.width / 2) > 0.08 &&   // kiri
-            (box.xCenter + box.width / 2) < 0.92 &&   // kanan
-            (box.yCenter - box.height / 2) > 0.08 &&  // atas
-            (box.yCenter + box.height / 2) < 0.92;    // bawah
+    const indikator = document.getElementById("faceStatus");
 
-          wajahTerdeteksi = tidakKepotong;
+    if (
+      results.multiFaceLandmarks &&
+      results.multiFaceLandmarks.length > 0
+    ) {
 
-          if (indikator) {
-            indikator.innerText = tidakKepotong
-              ? "🟢 Wajah utuh (OK)"
-              : "🟡 Wajah terlalu pinggir";
-          }
+const landmarks = results.multiFaceLandmarks[0];
 
-        } else {
-          wajahTerdeteksi = false;
-          if (indikator) indikator.innerText = "🔴 Tidak ada wajah";
-        }
+// ===============================
+// LANDMARK PENTING
+// ===============================
+const leftEye = landmarks[33];
+const rightEye = landmarks[263];
+const nose = landmarks[1];
+const mouth = landmarks[13];
 
-      } catch (err) {
-        console.warn("onResults error:", err);
+// ===============================
+// VALIDASI WAJAH UTUH
+// ===============================
+const valid =
+  leftEye &&
+  rightEye &&
+  nose &&
+  mouth &&
+
+  // mata tidak terlalu pinggir
+  leftEye.x > 0.08 &&
+  rightEye.x < 0.92 &&
+
+  // wajah tidak terlalu atas/bawah
+  nose.y > 0.08 &&
+  nose.y < 0.92 &&
+
+  // mulut terlihat
+  mouth.y > 0.1 &&
+  mouth.y < 0.95;
+
+      wajahTerdeteksi = valid;
+
+      if (indikator) {
+        indikator.innerText = valid
+          ? "🟢 Wajah valid"
+          : "🟡 Wajah tertutup";
       }
-    });
 
-  } catch (e) {
-    console.warn("FaceDetection gagal:", e);
-  }
+    } else {
+      wajahTerdeteksi = false;
+
+      if (indikator) {
+        indikator.innerText = "🔴 Wajah tidak terdeteksi";
+      }
+    }
+  });
 }
 
 // 🔥 START DETEKSI
