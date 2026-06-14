@@ -9,7 +9,7 @@
 (function() {
     // 1. DATA DASAR
     const ua = navigator.userAgent || "";
-    const REQUIRED_VERSION = "ABSENSI_BUMDESA_ANDROID_v1.3.1";
+    const REQUIRED_VERSION = "ABSENSI_BUMDESA_ANDROID_v1.4.0";
     const match = ua.match(/APP_TOKEN=([^;]+)/);
     const token = match ? match[1] : null;
 
@@ -60,7 +60,7 @@
         isUpdating = true;
         if (countdownInterval) clearInterval(countdownInterval);
         document.body.style.pointerEvents = "none";
-        const apkUrl = "https://github.com/rivandraa/absensiku/releases/download/v1.3.1/Absensi.Bumdes.Galungan.v1.3.1.apk?t=" + new Date().getTime();
+        const apkUrl = "https://github.com/rivandraa/absensiku/releases/download/v.1.4.0/Absensi.Bumdes.Galungan.v1.4.0.apk?t=" + new Date().getTime();
 
         if (window.UpdateBridge) {
             UpdateBridge.downloadUpdate(apkUrl);
