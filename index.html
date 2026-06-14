@@ -716,9 +716,8 @@ async function loginUser() {
             
             // JALANKAN PROSES LATAR BELAKANG TANPA DELAY LAMA
             updateStatusOptions();
-            startIdleTimer();
-            
-            setTimeout(() => {
+
+			setTimeout(() => {
                 startIdleTimer();
                 //startGPS();
                 startWebcam();
@@ -1460,6 +1459,7 @@ function startGPSMonitoring(onReady) {
 	
 	            // Update posisi awal secara langsung
 	            gpsData = [lat, lon];
+				gpsAccuracy = acc;
 	            forceUpdateDistanceUI(lat, lon, acc);
 	        },
 	        err => {
@@ -1575,11 +1575,11 @@ document.addEventListener("DOMContentLoaded", () => {
 		
 		    // C. UPDATE UI SEKETIKA
 		    // Menghilangkan status ✅/❌ karena targetLocation sekarang null
-		    //forceUpdateDistanceUI();    
+		    forceUpdateDistanceUI();    
 		    
 		    // D. AMBIL DATA DARI SERVER
 		    // Memanggil Google Spreadsheet untuk mencari koordinat baru
-		    //refreshTargetLocation(null, false);
+		    refreshTargetLocation(null, false);
 		});
 	}
     
@@ -2049,10 +2049,10 @@ document.getElementById('snap').addEventListener('click', async () => {
 
             // Persiapan Variabel untuk Watermark
             const statusEl = document.getElementById("status");
-                const labelStatus = statusEl && statusEl.value ? statusEl.value.toUpperCase() : "";
-                const ketElement = document.getElementById("keterangan");
-                const keteranganUser = ketElement ? ketElement.value.trim() : "";
-                const finalKeterangan = keteranganUser ? keteranganUser : "-";
+			const labelStatus = statusEl && statusEl.value ? statusEl.value.toUpperCase() : "";
+			const ketElement = document.getElementById("keterangan");
+			const keteranganUser = ketElement ? ketElement.value.trim() : "";
+			const finalKeterangan = keteranganUser ? keteranganUser : "-";
             const jamTampil = serverTime.waktu + " WITA";
             const tanggalServer = serverTime.tanggal;
             const hariServer = serverTime.hari;
@@ -2062,7 +2062,7 @@ document.getElementById('snap').addEventListener('click', async () => {
 
             const img = new Image();
             img.src = fotoMurni;
-        img.onload = function () {
+			img.onload = function () {
             const ctx2 = canvas.getContext("2d");
             ctx2.drawImage(img, 0, 0, canvas.width, canvas.height);
 
