@@ -1405,7 +1405,7 @@ function startGPSMonitoring(onReady) {
 
 	async function handleGPS() {
 	    const gpsEnabled = await isGPSEnabledUniversal();
-	    //const gpsValid = await isGPSValidUniversal(); // 🔥 Pengecekan Mock GPS modern tanpa cache
+	    const gpsValid = await isGPSValidUniversal(); // 🔥 Pengecekan Mock GPS modern tanpa cache
 	
 	    // 1. JIKA GPS MATI ATAU TERDETEKSI FAKE GPS
 	    if (!gpsEnabled || !gpsValid) {
