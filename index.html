@@ -449,6 +449,97 @@ document.addEventListener("DOMContentLoaded", function() {
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
 	
 <script>
+// Fallback ringan agar halaman tetap bisa dipakai jika CDN tidak tersedia.
+if (!window.jQuery) {
+    window.jQuery = window.$ = function (selector) {
+        let elements;
+        if (typeof selector === "string") {
+            elements = Array.from(document.querySelectorAll(selector));
+        } else if (selector instanceof Element) {
+            elements = [selector];
+        } else if (selector === document) {
+            elements = [document];
+        } else {
+            elements = [];
+        }
+
+        const wrapper = {
+            0: elements[0],
+            length: elements.length,
+            ready(callback) {
+                elements.forEach(el => {
+                    if (document.readyState === "loading") {
+                        el === document
+                            ? document.addEventListener("DOMContentLoaded", callback)
+                            : el.addEventListener("DOMContentLoaded", callback);
+                    } else {
+                        callback();
+                    }
+                });
+                return wrapper;
+            },
+            hide() {
+                elements.forEach(el => { if (el) el.style.display = "none"; });
+                return wrapper;
+            },
+            show() {
+                elements.forEach(el => { if (el) el.style.display = ""; });
+                return wrapper;
+            },
+            val(value) {
+                if (value === undefined) return elements[0]?.value;
+                elements.forEach(el => { el.value = value; });
+                return wrapper;
+            },
+            html(value) {
+                if (value === undefined) return elements[0]?.innerHTML;
+                elements.forEach(el => { el.innerHTML = value; });
+                return wrapper;
+            },
+            text(value) {
+                if (value === undefined) return elements[0]?.textContent;
+                elements.forEach(el => { el.textContent = value; });
+                return wrapper;
+            },
+            off(eventName) {
+                elements.forEach(el => {
+                    if (!el || !el._jqFallbackHandlers) return;
+                    el._jqFallbackHandlers
+                        .filter(item => item.eventName === eventName)
+                        .forEach(item => el.removeEventListener(eventName, item.listener));
+                    el._jqFallbackHandlers = el._jqFallbackHandlers
+                        .filter(item => item.eventName !== eventName);
+                });
+                return wrapper;
+            },
+            on(eventName, delegatedSelector, handler) {
+                elements.forEach(el => {
+                    if (!el) return;
+                    const listener = function (event) {
+                        const target = event.target.closest(delegatedSelector);
+                        if (target && el.contains(target)) {
+                            handler.call(target, event);
+                        }
+                    };
+                    el._jqFallbackHandlers = el._jqFallbackHandlers || [];
+                    el._jqFallbackHandlers.push({ eventName, listener });
+                    el.addEventListener(eventName, listener);
+                });
+                return wrapper;
+            }
+        };
+        return wrapper;
+    };
+    window.jQuery.fn = {};
+    window.jQuery.ready = function (callback) {
+        if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", callback);
+        } else {
+            callback();
+        }
+    };
+}
+
 /* =========================================================================================================
     BAGIAN KODE TANGGAL
     Fungsi: Menampilkan tanggal dan waktu real-time pada halaman login dan absensi
@@ -661,6 +752,16 @@ async function hashPassword(password) {
  */
 // Deklarasikan URL Web App GAS Anda di bagian paling atas skrip
 const GAS_URL = "https://script.google.com/macros/s/AKfycbxU-Y-ufWg_Yo6EuEO3AteVsMU6pTk3nj9TKRkGn6qbhIqY0prNK-8oIvhJ38r4QQIJTg/exec";
+let userData = null;
+
+function escapeHtml(value) {
+    return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
 
 async function loginUser() {
     hideAlerts(); 
@@ -689,7 +790,7 @@ async function loginUser() {
 
         const res = await webResponse.json();
 
-        if (res && res.status !== "error") { // Sesuaikan dengan status: "success" dari GAS
+        if (res && res.status === "success") {
             // ✅ SIMPAN DATA KE SESSION
             userData = res;
             sessionStorage.setItem('userData', JSON.stringify(res));
@@ -712,7 +813,7 @@ async function loginUser() {
                 lastTargetLocation = targetLocation;
             }
 
-            showPopup("Login berhasil! Selamat datang " + res.nama, "success", 3000);
+            showPopup("Login berhasil! Selamat datang " + escapeHtml(res.nama), "success", 3000);
             
             // JALANKAN PROSES LATAR BELAKANG TANPA DELAY LAMA
             updateStatusOptions();
@@ -725,8 +826,8 @@ async function loginUser() {
 
         } else {
             const errMsg = res.message || "Username atau Password salah!";
-            $('#alertLogin').html("⚠️ " + errMsg).show();
-            showPopup(errMsg, "error");
+            $('#alertLogin').html("⚠️ " + escapeHtml(errMsg)).show();
+            showPopup(escapeHtml(errMsg), "error");
         }
     } catch (error) {
         console.error("Connection Error:", error);
@@ -810,7 +911,14 @@ async function updateStatusOptions() {
     // ===============================
     // USER DATA
     // ===============================
-    const userObj = userData || JSON.parse(sessionStorage.getItem('userData'));
+    let userObj = userData;
+    if (!userObj) {
+        try {
+            userObj = JSON.parse(sessionStorage.getItem('userData'));
+        } catch {
+            userObj = null;
+        }
+    }
 
     if (!userObj) {
         optLoading.hidden = true;
@@ -1006,6 +1114,51 @@ let gpsSystemActive = false;
 	
 const RADIUS_LIMIT = 30; // meter
 const MAX_ACCURACY = 50; // meter
+
+function evaluateAbsensiLocation(lat, lon, locations, status) {
+    const isValidCoord = loc =>
+        loc &&
+        typeof loc.lat === "number" && !isNaN(loc.lat) &&
+        typeof loc.lon === "number" && !isNaN(loc.lon);
+    const isBlocked = loc => loc && loc.blocked === true;
+
+    if (status === "pulang" && lastStatusServer === "dinas") {
+        return { inside: true, free: true, blocked: false, distances: {} };
+    }
+
+    if (!locations) {
+        return { inside: false, free: false, blocked: false, distances: {}, noData: true };
+    }
+
+    const kantor = locations.kantor;
+    const wan = locations.wan;
+    const kantorValid = isValidCoord(kantor) && !isBlocked(kantor);
+    const wanValid = isValidCoord(wan) && !isBlocked(wan);
+    const bothBlocked = isBlocked(kantor) && isBlocked(wan);
+
+    if (bothBlocked) {
+        return { inside: false, free: false, blocked: true, distances: {} };
+    }
+
+    if (!kantorValid && !wanValid) {
+        return { inside: true, free: true, blocked: false, distances: {} };
+    }
+
+    const distances = {};
+    if (kantorValid) {
+        distances.kantor = getDistanceFromLatLonInMeters(
+            lat, lon, kantor.lat, kantor.lon
+        );
+    }
+    if (wanValid) {
+        distances.wan = getDistanceFromLatLonInMeters(
+            lat, lon, wan.lat, wan.lon
+        );
+    }
+
+    const inside = Object.values(distances).some(distance => distance <= RADIUS_LIMIT);
+    return { inside, free: false, blocked: false, distances };
+}
 const WATCH_OPTIONS = {
     enableHighAccuracy: true,
     maximumAge: 0,
@@ -1262,7 +1415,14 @@ if (status === "pulang" && lastStatusServer === "dinas") {
 let isFetchingLocation = false;
 
 async function refreshTargetLocation(callback) {
-    const userObj = userData || JSON.parse(sessionStorage.getItem('userData'));
+    let userObj = userData;
+    if (!userObj) {
+        try {
+            userObj = JSON.parse(sessionStorage.getItem('userData'));
+        } catch {
+            userObj = null;
+        }
+    }
     const userRequesting = userObj ? userObj.username : null;
     if (!userRequesting) return;
 
@@ -1973,41 +2133,32 @@ document.getElementById('snap').addEventListener('click', async () => {
         const kantorValid = isValidCoord(targetLocations.kantor);
         const wanValid = isValidCoord(targetLocations.wan);
 
-        // ===============================
-        // ✅ MODE BEBAS
-        // ===============================
-        if (!kantorValid || !wanValid) {
-            // langsung lolos
-        } else {
-
-            // ===============================
-            // 🔒 MODE RADIUS
-            // ===============================
-            const dKantor = getDistanceFromLatLonInMeters(
-                lat, lon,
-                targetLocations.kantor.lat,
-                targetLocations.kantor.lon
-            );
-
-            const dWAN = getDistanceFromLatLonInMeters(
-                lat, lon,
-                targetLocations.wan.lat,
-                targetLocations.wan.lon
-            );
-
-            const insideArea =
-                dKantor <= RADIUS_LIMIT ||
-                dWAN <= RADIUS_LIMIT;
-
-            if (!insideArea) {
-                showPopup(
-                    `❌ Di luar area absensi!\nKantor: ${Math.round(dKantor)}m | WAN: ${Math.round(dWAN)}m`,
-                    "danger"
-                );
-                vibrateAlertShort();
-                isSnapping = false;
-                return;
-            }
+        const locationResult = evaluateAbsensiLocation(lat, lon, targetLocations, statusLower);
+        if (locationResult.noData) {
+            showPopup("⚠️ Data lokasi belum siap.", "warning");
+            vibrateAlertShort();
+            isSnapping = false;
+            return;
+        }
+        if (locationResult.blocked) {
+            showPopup("⛔ Semua lokasi absensi diblokir.", "error");
+            vibrateAlertShort();
+            isSnapping = false;
+            return;
+        }
+        if (!locationResult.free && !locationResult.inside) {
+            const detail = [
+                locationResult.distances.kantor !== undefined
+                    ? `Kantor: ${Math.round(locationResult.distances.kantor)}m`
+                    : null,
+                locationResult.distances.wan !== undefined
+                    ? `WAN: ${Math.round(locationResult.distances.wan)}m`
+                    : null
+            ].filter(Boolean).join(" | ");
+            showPopup(`❌ Di luar area absensi!${detail ? `\n${detail}` : ""}`, "danger");
+            vibrateAlertShort();
+            isSnapping = false;
+            return;
         }
     }
 
@@ -2399,43 +2550,32 @@ async function submitAbsensiForm() {
         const kantorValid = isValidCoord(targetLocations.kantor);
         const wanValid = isValidCoord(targetLocations.wan);
 
-        // ===============================
-        // ✅ MODE BEBAS
-        // ===============================
-        if (!kantorValid || !wanValid) {
-            // langsung lolos (tidak perlu cek radius)
+        const locationResult = evaluateAbsensiLocation(lat, lon, targetLocations, status);
+        if (locationResult.noData) {
+            showPopup("⚠️ Data lokasi belum tersedia.", "warning");
+            vibrateAlertShort();
+            isSubmitting = false;
+            return;
         }
-
-        // ===============================
-        // 🔒 MODE RADIUS
-        // ===============================
-        else {
-
-            const dKantor = getDistanceFromLatLonInMeters(
-                lat, lon,
-                targetLocations.kantor.lat,
-                targetLocations.kantor.lon
-            );
-
-            const dWAN = getDistanceFromLatLonInMeters(
-                lat, lon,
-                targetLocations.wan.lat,
-                targetLocations.wan.lon
-            );
-
-            const insideArea =
-                dKantor <= RADIUS_LIMIT ||
-                dWAN <= RADIUS_LIMIT;
-
-            if (!insideArea) {
-                showPopup(
-                    `❌ Di luar area absensi!\nKantor: ${Math.round(dKantor)}m | WAN: ${Math.round(dWAN)}m`,
-                    "danger"
-                );
-                vibrateAlertShort();
-                isSubmitting = false;
-                return;
-            }
+        if (locationResult.blocked) {
+            showPopup("⛔ Semua lokasi absensi diblokir.", "error");
+            vibrateAlertShort();
+            isSubmitting = false;
+            return;
+        }
+        if (!locationResult.free && !locationResult.inside) {
+            const detail = [
+                locationResult.distances.kantor !== undefined
+                    ? `Kantor: ${Math.round(locationResult.distances.kantor)}m`
+                    : null,
+                locationResult.distances.wan !== undefined
+                    ? `WAN: ${Math.round(locationResult.distances.wan)}m`
+                    : null
+            ].filter(Boolean).join(" | ");
+            showPopup(`❌ Di luar area absensi!${detail ? `\n${detail}` : ""}`, "danger");
+            vibrateAlertShort();
+            isSubmitting = false;
+            return;
         }
     }
 
@@ -2489,49 +2629,49 @@ async function submitAbsensiForm() {
 	
 	        if (cleanStatus === "hadir") {
 	            pesan = `✅ Absensi Kehadiran Berhasil<br>
-	            Pegawai: <b>${res.nama}</b><br>
+	            Pegawai: <b>${escapeHtml(res.nama)}</b><br>
 	            🕒 Waktu: <b>${waktuID}</b><br>
 	            Terima kasih, selamat menjalankan tugas.`;
 	        } 
 	
 	        else if (cleanStatus === "wan") {
 	            pesan = `✅ Absensi Kehadiran Berhasil<br>
-	            Pegawai: <b>${res.nama}</b><br>
+	            Pegawai: <b>${escapeHtml(res.nama)}</b><br>
 	            🕒 Waktu: <b>${waktuID}</b><br>
 	            Tetap semangat bekerja dari rumah.`;
 	        } 
 	
 	        else if (cleanStatus === "izin") {
 	            pesan = `✅ Pengajuan Izin Berhasil<br>
-	            Pegawai: <b>${res.nama}</b><br>
+	            Pegawai: <b>${escapeHtml(res.nama)}</b><br>
 	            🕒 Waktu: <b>${waktuID}</b><br>
 	            Permohonan izin telah dicatat.`;
 	        } 
 	
 	        else if (cleanStatus === "sakit") {
 	            pesan = `✅ Laporan Sakit Berhasil<br>
-	            Pegawai: <b>${res.nama}</b><br>
+	            Pegawai: <b>${escapeHtml(res.nama)}</b><br>
 	            🕒 Waktu: <b>${waktuID}</b><br>
 	            Semoga lekas pulih.`;
 	        } 
 	
 	        else if (cleanStatus === "dinas") {
 	            pesan = `✅ Absensi Dinas Berhasil<br>
-	            Pegawai: <b>${res.nama}</b><br>
+	            Pegawai: <b>${escapeHtml(res.nama)}</b><br>
 	            🕒 Waktu: <b>${waktuID}</b><br>
 	            Selamat menjalankan tugas dinas.`;
 	        } 
 	
 	        else if (cleanStatus === "pulang") {
 	            pesan = `✅ Absensi Pulang Berhasil<br>
-	            Pegawai: <b>${res.nama}</b><br>
+	            Pegawai: <b>${escapeHtml(res.nama)}</b><br>
 	            🕒 Waktu: <b>${waktuID}</b><br>
 	            Semoga selamat sampai di rumah.`;
 	        } 
 	
 	        else {
 	            pesan = `✅ Absensi berhasil!<br>
-	            Pegawai: <b>${res.nama}</b><br>
+	            Pegawai: <b>${escapeHtml(res.nama)}</b><br>
 	            🕒 Waktu: <b>${waktuID}</b>`;
 	        }
 	
@@ -2568,7 +2708,7 @@ async function submitAbsensiForm() {
 	
 	    showPopup(
 	        `❌ Terjadi kesalahan saat mengirim data<br>
-	        <small>${err.message}</small>`,
+	        <small>${escapeHtml(err.message)}</small>`,
 	        "error"
 	    );
 	
@@ -2724,20 +2864,20 @@ async function loadLaporan_Absensi(bulan) {
 
         if (res.status === "success") {
             // Update Kop jika ada data khusus dari server
-            if(res.kop) $("#kopLaporan").html(res.kop);
+            if(res.kop) $("#kopLaporan").text(res.kop);
 
             // Masukkan data baris
             if (res.rows && res.rows.length > 0) {
                 const rows = res.rows.map(r => `
                     <tr>
-                        <td>${r.no}</td>
-                        <td class="text-start">${r.nama}</td>
-                        <td class="text-start">${r.jabatan}</td>
-                        <td class="text-success fw-bold">${r.hadir}</td>
-                        <td class="text-warning">${r.izin}</td>
-                        <td class="text-danger">${r.sakit}</td>
-                        <td class="text-info">${r.dinas}</td>
-						<td class="text-success">${r.pulang}</td>
+                        <td>${escapeHtml(r.no)}</td>
+                        <td class="text-start">${escapeHtml(r.nama)}</td>
+                        <td class="text-start">${escapeHtml(r.jabatan)}</td>
+                        <td class="text-success fw-bold">${escapeHtml(r.hadir)}</td>
+                        <td class="text-warning">${escapeHtml(r.izin)}</td>
+                        <td class="text-danger">${escapeHtml(r.sakit)}</td>
+                        <td class="text-info">${escapeHtml(r.dinas)}</td>
+						<td class="text-success">${escapeHtml(r.pulang)}</td>
                     </tr>
                 `).join('');
                 tbody.html(rows);
@@ -2745,7 +2885,7 @@ async function loadLaporan_Absensi(bulan) {
                 tbody.html(`<tr><td colspan="8" class="p-4">Data tidak ditemukan</td></tr>`);
             }
         } else {
-            tbody.html(`<tr><td colspan="8" class="p-4 text-danger">${res.message}</td></tr>`);
+            tbody.html(`<tr><td colspan="8" class="p-4 text-danger">${escapeHtml(res.message)}</td></tr>`);
         }
     } catch (err) {
         tbody.html(`<tr><td colspan="8" class="p-4 text-danger">Gagal memuat data</td></tr>`);
@@ -3038,7 +3178,16 @@ $(document).ready(function() {
     const page = sessionStorage.getItem('page');
 
     if (savedUser) {
-        userData = JSON.parse(savedUser);
+        try {
+            userData = JSON.parse(savedUser);
+        } catch {
+            sessionStorage.removeItem('userData');
+            sessionStorage.removeItem('page');
+            $('#LoginPage').show();
+            $('#AbsensiPage').hide();
+            $('#InnerPage').hide();
+            return;
+        }
 
         // ========= // Cek Halaman Laporan_Absensi ==========
         if (page === 'Laporan_Absensi') {
