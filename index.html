@@ -384,6 +384,7 @@ document.addEventListener("DOMContentLoaded", function() {
                 <video id="video" autoplay playsinline muted></video>
                 <img id="fotoPreview" style="display:none;">
             </div>
+            <div id="faceStatus" role="status" aria-live="polite" class="small text-warning mt-2"></div>
         </div>
 
         <!-- Tombol Foto -->
@@ -1791,6 +1792,16 @@ let wajahTerdeteksi = false;
 let detectActive = false;
 let lastDetectTime = 0;
 
+function setFaceDetectionFallback() {
+  wajahTerdeteksi = true;
+  const indikator = document.getElementById("faceStatus");
+  if (indikator) {
+    indikator.classList.remove("text-success");
+    indikator.classList.add("text-warning");
+    indikator.textContent = "⚠️ Deteksi wajah tidak tersedia; foto tidak diverifikasi dengan deteksi wajah.";
+  }
+}
+
 async function detectLoop() {
   if (!detectActive) return;
 
@@ -1809,6 +1820,9 @@ async function detectLoop() {
         await faceDetector.send({ image: video });
       } catch (e) {
         console.warn("Detect error:", e);
+        setFaceDetectionFallback();
+        detectActive = false;
+        return;
       }
     }
     lastDetectTime = now;
@@ -1851,6 +1865,7 @@ async function startWebcam() {
   const btn = document.getElementById('restartCamera');
 
   if (btn) btn.disabled = true;
+  wajahTerdeteksi = false;
 
   try {
     resetFoto();
@@ -1910,6 +1925,8 @@ async function startWebcam() {
 	            (box.yCenter + box.height / 2) < 0.92;    // bawah
 	
 	          wajahTerdeteksi = tidakKepotong;
+	          indikator?.classList.toggle("text-success", tidakKepotong);
+	          indikator?.classList.toggle("text-warning", !tidakKepotong);
 	
 	          if (indikator) {
 	            indikator.innerText = tidakKepotong
@@ -1919,11 +1936,16 @@ async function startWebcam() {
 	
 	        } else {
 	          wajahTerdeteksi = false;
-	          if (indikator) indikator.innerText = "🔴 Tidak ada wajah";
+	          if (indikator) {
+	            indikator.classList.remove("text-success");
+	            indikator.classList.add("text-warning");
+	            indikator.innerText = "🔴 Tidak ada wajah";
+	          }
 	        }
 	
 	      } catch (err) {
 	        console.warn("onResults error:", err);
+	        setFaceDetectionFallback();
 	      }
 	    });
 	
@@ -1931,10 +1953,12 @@ async function startWebcam() {
 	    console.warn("FaceDetection gagal:", e);
 	  }
 	}
+
+	if (!faceDetector) setFaceDetectionFallback();
 	
 	// 🔥 START DETEKSI
-	detectActive = true;
-	detectLoop();
+	detectActive = Boolean(faceDetector);
+	if (detectActive) detectLoop();
 	
     const aspect = video.videoHeight / video.videoWidth;
     if (aspect && isFinite(aspect)) {
