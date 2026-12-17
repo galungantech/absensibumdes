@@ -303,19 +303,7 @@ document.addEventListener("DOMContentLoaded", function() {
 		<div class="form-group">
 		    <label>📋 Status Absen</label>
 		    <select id="status" class="form-control" disabled>
-		
-		        <!-- default -->
-		        <option value="" selected hidden>Pilih Status Absen</option>
-		
-		        <!-- loading -->
-		        <option id="opt-loading" value="" disabled selected hidden>⏳ Sedang memeriksa status</option>
-		
-		        <!-- opsi -->
-		        <option value="Hadir" id="opt-hadir" hidden>Hadir</option>
-		        <option value="Pulang" id="opt-pulang" hidden>Pulang</option>
-		        <option value="Izin" id="opt-izin" hidden>Izin</option>
-		        <option value="Sakit" id="opt-sakit" hidden>Sakit</option>
-		        <option value="Dinas" id="opt-dinas" hidden>Dinas</option>
+		        <option value="" disabled selected>Pilih Status Absen</option>
 		    </select>
 		</div>
 
@@ -882,34 +870,25 @@ function isPulangAllowed() {
 // 🔥 STATUS UI CONTROL
 // ===============================
 let isLockedPulang = false;
-let loadingMode = "loading";
 let lastStatusServer = "";
-let dot = 0;
 
 async function updateStatusOptions() {
 
     const selectStatus = document.getElementById("status");
-    const optLoading = document.getElementById("opt-loading");
-
-    const optHadir = document.getElementById('opt-hadir');
-    const optIzin  = document.getElementById('opt-izin');
-    const optSakit = document.getElementById('opt-sakit');
-    const optDinas = document.getElementById('opt-dinas');
-    const optPulang = document.getElementById('opt-pulang');
-
-    if (!selectStatus || !optLoading) return;
+    const placeholder = selectStatus?.options[0];
+    if (!selectStatus || !placeholder) return;
 
     // ===============================
     // RESET STATE
     // ===============================
     isLockedPulang = false;
-    loadingMode = "loading";
-
     selectStatus.disabled = true;
-
-    optLoading.hidden = false;
-    optLoading.selected = true;
-    //optLoading.textContent = "⏳ Sedang memeriksa status...";
+    while (selectStatus.options.length > 1) {
+        selectStatus.remove(1);
+    }
+    placeholder.textContent = "Pilih Status Absen";
+    placeholder.selected = true;
+    let hasStatusOptions = false;
 
     // ===============================
     // USER DATA
@@ -924,8 +903,6 @@ async function updateStatusOptions() {
     }
 
     if (!userObj) {
-        optLoading.hidden = true;
-        selectStatus.disabled = false;
         return;
     }
 
@@ -942,27 +919,19 @@ async function updateStatusOptions() {
         const sudahMasuk = data.sudahAbsenMasuk === true;
         const sudahPulang = data.sudahPulang === true;
 
-        // ===============================
-        // RESET SEMUA OPSI
-        // ===============================
-        optHadir.hidden = true;
-        optIzin.hidden  = true;
-        optSakit.hidden = true;
-        optDinas.hidden = true;
-        optPulang.hidden = true; // default selalu hidden
+        const addStatusOption = (label) => {
+            const option = document.createElement("option");
+            option.value = label;
+            option.textContent = label;
+            selectStatus.add(option);
+            hasStatusOptions = true;
+        };
 
         // ===============================
         // MODE 1: PULANG DISABLE (NORMAL MODE)
         // ===============================
         if (!FEATURE.PULANG) {
-
-            optHadir.hidden = false;
-            optIzin.hidden  = false;
-            optSakit.hidden = false;
-            optDinas.hidden = false;
-
-            // Pulang TIDAK PERNAH muncul
-            optPulang.hidden = true;
+            ["Hadir", "Izin", "Sakit", "Dinas"].forEach(addStatusOption);
         }
 
         // ===============================
@@ -972,29 +941,17 @@ async function updateStatusOptions() {
 
             // belum absen
             if (!sudahMasuk) {
-
-                optHadir.hidden = false;
-                optIzin.hidden  = false;
-                optSakit.hidden = false;
-                optDinas.hidden = false;
-
-                optPulang.hidden = true;
+                ["Hadir", "Izin", "Sakit", "Dinas"].forEach(addStatusOption);
             }
 
             // sudah absen → hanya pulang
             else if (sudahMasuk && !sudahPulang) {
 
                 if (isPulangAllowed()) {
-                    optPulang.hidden = false;
+                    addStatusOption("Pulang");
                 } else {
-                    optPulang.hidden = true;
                     isLockedPulang = true;
                 }
-            }
-
-            // sudah pulang
-            else {
-                optPulang.hidden = true;
             }
         }
 
@@ -1002,33 +959,13 @@ async function updateStatusOptions() {
         console.error("STATUS ERROR:", err);
 
     } finally {
-
-        setTimeout(() => {
-
-            optLoading.hidden = true;
-            optLoading.selected = false;
-
-            selectStatus.disabled = false;
-            selectStatus.selectedIndex = 0;
-
-        }, 300);
+        placeholder.textContent = hasStatusOptions
+            ? "Pilih Status Absen"
+            : "Status absensi tidak tersedia";
+        placeholder.selected = true;
+        selectStatus.disabled = !hasStatusOptions;
     }
 }
-
-// ===============================
-// 🔥 ANIMASI LOADING DOT
-// ===============================
-setInterval(() => {
-    const optLoading = document.getElementById("opt-loading");
-
-    if (!optLoading || optLoading.hidden) return;
-
-    if (loadingMode === "locked") return;
-
-    dot = (dot + 1) % 4;
-    optLoading.textContent = "⏳ Sedang memeriksa status" + ".".repeat(dot);
-
-}, 500);
 
 
 /* =========================================================================================================
