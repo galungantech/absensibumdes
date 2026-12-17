@@ -1174,3 +1174,27 @@ textarea.form-control:focus {
         transition-duration: 0.01ms !important;
     }
 }
+
+#popupNotif.loading .spinner {
+    display: block;
+    width: 22px;
+    height: 22px;
+    border: 3px solid #dcece9;
+    border-top-color: var(--app-primary, #087f75);
+    animation: spin 1s linear infinite;
+    -webkit-animation: spin 1s linear infinite;
+}
+
+#popupNotif.loading .popup-loading-message {
+    margin-top: 9px;
+    line-height: 1.45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #popupNotif.loading .spinner {
+        animation-duration: 1.2s !important;
+        animation-iteration-count: infinite !important;
+        -webkit-animation-duration: 1.2s !important;
+        -webkit-animation-iteration-count: infinite !important;
+    }
+}

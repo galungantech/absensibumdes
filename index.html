@@ -620,7 +620,7 @@ function showPopup(msg, type = "success", duration = null, callback = null) {
     // 3. Set Konten & Tipe
     popup.classList.add(type);
     if (type === "loading") {
-        popup.innerHTML = `<div class="spinner"></div><div style="margin-top:8px;">${msg}</div>`;
+        popup.innerHTML = `<div class="spinner" aria-hidden="true"></div><div class="popup-loading-message" role="status" aria-live="polite">${msg}</div>`;
     } else {
         popup.innerHTML = msg;
     }
